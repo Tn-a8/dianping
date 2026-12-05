@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0">
+  <meta name="theme-color" content="#F2F2F7">
+  <title>TA的主页 - 黑马点评</title>
+  <link rel="stylesheet" href="./css/element.css">
+  <link rel="stylesheet" href="./css/main.css">
+  <link rel="stylesheet" href="./css/info.css">
+</head>
+<body>
+<div id="app" class="has-tab">
+  <div class="nav">
+    <button class="nav-btn" @click="goBack"><v-icon name="left" :size="26"></v-icon></button>
+    <span class="nav-title">{{user.nickName || '主页'}}</span>
+    <span style="width:44px"></span>
+  </div>
+
+  <main class="page">
+    <div class="profile">
+      <img class="avatar" :src="user.icon || '/imgs/icons/default-icon.png'" alt="">
+      <div class="n">
+        <h1 class="t2">{{user.nickName || '用户'}}</h1>
+        <span class="sh muted">杭州</span>
+      </div>
+      <button class="btn btn-sm" :class="followed ? 'btn-gray' : 'btn-fill'" @click="follow">{{followed ? '已关注' : '关注'}}</button>
+    </div>
+    <div class="group bio">
+      <p class="sh" v-if="info.introduce">{{info.introduce}}</p>
+      <p class="sh muted" v-else>这个人很懒，什么都没有留下</p>
+    </div>
+
+    <div class="content">
+      <el-tabs v-model="activeName" @tab-click="handleClick">
+        <el-tab-pane label="笔记" name="1">
+          <div class="grid" v-if="blogs.length">
+            <a class="gcard" v-for="b in blogs" :key="b.id" :href="'/blog-detail.html?id=' + b.id">
+              <img :src="cover(b)" alt="">
+              <div class="b">
+                <h3>{{b.title}}</h3>
+                <div class="f">
+                  <em><v-icon name="heart" :size="14"></v-icon>{{b.liked}}</em>
+                  <span><v-icon name="message" :size="14"></v-icon>{{b.comments}}</span>
+                </div>
+              </div>
+            </a>
+          </div>
+          <div class="empty" v-else>TA还没有发布过笔记</div>
+        </el-tab-pane>
+        <el-tab-pane label="共同关注" name="2">
+          <div class="ghead">你们都关注了</div>
+          <div class="group" v-if="commonFollows.length">
+            <a class="follow" v-for="u in commonFollows" :key="u.id" :href="'/other-info.html?id=' + u.id">
+              <img class="avatar" :src="u.icon || '/imgs/icons/default-icon.png'" alt="">
+              <span class="n">{{u.nickName}}</span>
+              <v-icon name="right" class="chev"></v-icon>
+            </a>
+          </div>
+          <div class="empty" v-else>暂无共同关注</div>
+        </el-tab-pane>
+      </el-tabs>
+    </div>
+  </main>
+
+  <foot-bar :active-btn="0"></foot-bar>
+</div>
+
+<script src="./js/vue.js"></script>
+<script src="./js/icons.js"></script>
+<script src="./js/axios.min.js"></script>
+<script src="./js/element.js"></script>
+<script src="./js/common.js"></script>
+<script src="./js/footer.js"></script>
+<script>
+  const app = new Vue({
+    el: "#app",
+    data: {
+      util,
+      user: "",
+      loginUser: {},
+      activeName: "1",
+      info: {},
+      blogs: [],
+      followed: false, // 是否关注了
+      commonFollows: [], // 共同关注
+    },
+    created() {
+      this.queryUser();
+      this.queryLoginUser();
+    },
+    methods: {
+      cover(b) { return (b.images || "").split(",")[0]; },
+      queryBlogs() {
+        axios.get("/blog/of/user", {
+            params: {id: this.user.id, current: 1}
+          })
+          .then(({data}) => this.blogs = data)
+          .catch(this.$message.error)
+      },
+      queryLoginUser() {
+        // 查询用户信息
+        axios.get("/user/me")
+          .then(({data}) => {
+            // 保存用户
+            this.loginUser = data;
+          })
+          .catch(console.log)
+      },
+      queryUser() {
+        // 查询用户信息
+        let id = util.getUrlParam("id")
+        axios.get("/user/" + id)
+          .then(({data}) => {
+            // 保存用户
+            this.user = data;
+            document.title = (data.nickName || "TA") + "的主页 - 黑马点评";
+            // 查询用户详情
+            this.queryUserInfo();
+            // 查询用户笔记
+            this.queryBlogs();
+            // 是否被关注
+            this.isFollowed();
+          })
+          .catch(console.log)
+      },
+      goBack() {
+        history.back();
+      },
+      queryUserInfo(id) {
+        axios.get("/user/info/" + this.user.id)
+          .then(({data}) => {
+            if (!data) {
+              return
+            }
+            // 保存用户详情
+            this.info = data;
+            // 保存到本地
+            sessionStorage.setItem("userInfo", JSON.stringify(data))
+          })
+          .catch(err => {
+            this.$message.error(err);
+          })
+      },
+      isFollowed(){
+        axios.get("/follow/or/not/" + this.user.id)
+          .then(({data}) => this.followed = data)
+          .catch(this.$message.error)
+      },
+      queryCommonFollow() {
+        axios.get("/follow/common/" + this.user.id)
+          .then(({data}) => this.commonFollows = data)
+          .catch(err => {
+            this.$message.error(err);
+          })
+      },
+      follow() {
+        axios.put("/follow/" + this.user.id + "/" + !this.followed)
+          .then(() => {
+            this.$message.success(this.followed ? "已取消关注" : "已关注")
+            this.followed = !this.followed
+          })
+          .catch(this.$message.error)
+      },
+      handleClick(t) {
+        if (t.name === '2') {
+          this.queryCommonFollow();
+        }
+      },
+      toOtherInfo(id){
+        location.href = "/other-info.html?id=" + id
+      }
+    },
+
+  })
+</script>
+</body>
+</html>

@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0">
+  <meta name="theme-color" content="#F2F2F7">
+  <title>密码登录 - 黑马点评</title>
+  <link rel="stylesheet" href="./css/element.css">
+  <link rel="stylesheet" href="./css/main.css">
+  <link rel="stylesheet" href="./css/login.css">
+</head>
+<body>
+<div id="app">
+  <div class="nav">
+    <button class="nav-btn" @click="goBack"><v-icon name="left" :size="26"></v-icon></button>
+    <span class="nav-title">密码登录</span>
+    <span style="width:44px"></span>
+  </div>
+
+  <main class="page login">
+    <div class="brand">
+      <span class="logo"><v-icon name="star-fill" :size="30"></v-icon></span>
+      <h1 class="t2">欢迎回来</h1>
+      <p class="sh muted">使用手机号和密码登录黑马点评</p>
+    </div>
+
+    <div class="group form">
+      <el-input placeholder="请输入手机号" v-model="form.phone" type="tel" maxlength="11"></el-input>
+      <el-input placeholder="请输入密码" v-model="form.password" type="password" show-password></el-input>
+    </div>
+
+    <button class="btn btn-fill btn-lg" @click="login">登录</button>
+    <p class="sh" style="text-align:center; margin-top:14px">切换到 <a href="/login.html">验证码登录</a></p>
+
+    <label class="agree">
+      <span class="dot" :class="{on: radio}" @click="radio = radio ? '' : '1'"></span>
+      <span class="fn muted">我已阅读并同意
+        <a href="javascript:void(0)">《黑马点评用户服务协议》</a>、
+        <a href="javascript:void(0)">《隐私政策》</a>
+        等，接受免除或者限制责任、诉讼管辖约定等粗体标示条款
+      </span>
+    </label>
+  </main>
+</div>
+
+<script src="./js/vue.js"></script>
+<script src="./js/icons.js"></script>
+<script src="./js/axios.min.js"></script>
+<script src="./js/element.js"></script>
+<script src="./js/common.js"></script>
+<script>
+  const app = new Vue({
+    el: "#app",
+    data: {
+      radio: "",
+      form:{
+      }
+    },
+    methods: {
+      login(){
+        if(!this.radio){
+          this.$message.error("请先确认阅读用户协议！");
+          return
+        }
+        if(!this.form.phone || !this.form.password){
+          this.$message.error("手机号和密码不能为空！");
+          return
+        }
+        axios.post("/user/login", this.form)
+          .then(({data}) => {
+            if(data){
+              // 保存用户信息到session
+              sessionStorage.setItem("token", data);
+            }
+            // 跳转到个人主页
+            location.href = "/info.html"
+          })
+          .catch(err => this.$message.error(err))
+      },
+      goBack(){
+        history.back();
+      }
+    }
+  })
+</script>
+</body>
+</html>

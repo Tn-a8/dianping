@@ -1,0 +1,47 @@
+/* 商户详情 */
+/* 头图 */
+.hero { position: relative; background: #ddd; }
+.hero.empty { height: 200px; }
+.hero > img { display: block; width: 100%; height: 270px; object-fit: cover; }
+.hero .glass { position: absolute; top: 8px; left: 12px; right: 12px; display: flex; justify-content: space-between; }
+.gbtn {
+  width: 36px; height: 36px; border-radius: 50%; border: 0; cursor: pointer; color: #000;
+  background: rgba(255, 255, 255, .78); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  display: flex; align-items: center; justify-content: center;
+}
+.gbtn .vi { stroke-width: 2.4; }
+/* 内容面板 */
+.sheet { margin-top: 14px; padding-bottom: 12px; }
+.sheet > h1 { padding: 0 16px; }
+.rating { display: flex; align-items: center; gap: 8px; padding: 6px 16px 0; }
+.rating b { font-size: 24px; line-height: 28px; font-weight: 700; color: var(--tint); letter-spacing: -.01em; }
+.rating .stars { display: flex; gap: 2px; color: var(--tint); }
+.rating .stars .vi.dim { color: rgba(255, 149, 0, .3); }
+.rating span { font-size: 15px; line-height: 20px; color: var(--label2); }
+.sheet .sec-head { padding: 10px 32px 8px; }
+/* 代金券 */
+.vrow { padding: 12px 12px 12px 16px; position: relative; }
+.vrow + .vrow::before { content: ""; position: absolute; left: 16px; right: 0; top: 0; height: .5px; background: var(--sep); }
+.vrow .top { display: flex; align-items: baseline; gap: 10px; }
+.vrow .top b { font-size: 16px; font-weight: 600; white-space: nowrap; }
+.vrow .top small {
+  flex: 1; min-width: 0; font-size: 13px; color: var(--label2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.vrow .bot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; }
+.price { display: flex; align-items: baseline; gap: 6px; }
+.price b { font-size: 20px; line-height: 24px; font-weight: 700; color: var(--tint); }
+.price s { font-size: 13px; color: var(--label3); }
+.price em { font-style: normal; font-size: 12px; font-weight: 600; padding: 2px 6px; border-radius: 5px; background: var(--tint-soft); color: var(--tint); }
+.stock { font-size: 13px; line-height: 18px; color: var(--label2); margin-top: 2px; }
+.vrow .btn { width: 92px; height: 36px; padding: 0; }
+/* 评价（静态示例） */
+.comments { padding: 4px 12px; }
+.cm { display: flex; gap: 10px; padding: 12px 4px; position: relative; }
+.cm + .cm::before { content: ""; position: absolute; left: 46px; right: 0; top: 0; height: .5px; background: var(--sep); }
+.cm > img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; }
+.cm .b { flex: 1; min-width: 0; }
+.cm .b b { font-size: 15px; font-weight: 600; }
+.cm .b b span { font-size: 11px; font-weight: 600; color: #fff; background: var(--tint); border-radius: 6px; padding: 1px 6px; margin-left: 6px; vertical-align: 1px; }
+.cm .stars { display: flex; gap: 1px; color: var(--tint); margin-top: 2px; }
+.cm p { font-size: 15px; line-height: 21px; margin-top: 4px; color: #111; }
+.copyright { text-align: center; padding: 8px 0 24px; }

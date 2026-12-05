@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0">
+  <meta name="theme-color" content="#F2F2F7">
+  <title>个人主页 - 黑马点评</title>
+  <link rel="stylesheet" href="./css/element.css">
+  <link rel="stylesheet" href="./css/main.css">
+  <link rel="stylesheet" href="./css/info.css">
+</head>
+<body>
+<div id="app" class="has-tab">
+  <div class="nav">
+    <span style="width:44px"></span>
+    <span class="nav-title">个人主页</span>
+    <span style="width:44px"></span>
+  </div>
+
+  <main class="page">
+    <div class="profile">
+      <img class="avatar" :src="user.icon || '/imgs/icons/default-icon.png'" alt="">
+      <div class="n">
+        <h1 class="t2">{{user.nickName || '用户'}}</h1>
+        <span class="sh muted">杭州</span>
+      </div>
+      <div class="acts">
+        <button class="btn btn-tinted btn-sm" @click="toEdit">编辑资料</button>
+        <button class="btn btn-gray btn-sm" @click="logout">退出登录</button>
+      </div>
+    </div>
+    <div class="group bio">
+      <p class="sh" v-if="info.introduce">{{info.introduce}}</p>
+      <p class="sh muted" v-else>添加个人简介，让大家更好的认识你</p>
+    </div>
+
+    <div class="content">
+      <el-tabs v-model="activeName" @tab-click="handleClick">
+        <el-tab-pane label="笔记" name="1">
+          <div class="grid" v-if="blogs.length">
+            <a class="gcard" v-for="b in blogs" :key="b.id" :href="'/blog-detail.html?id=' + b.id">
+              <img :src="cover(b)" alt="">
+              <div class="b">
+                <h3>{{b.title}}</h3>
+                <div class="f">
+                  <em :class="{on: b.isLike}" @click.prevent="addLike(b)"><v-icon :name="b.isLike ? 'heart-fill' : 'heart'" :size="14"></v-icon>{{b.liked}}</em>
+                  <span><v-icon name="message" :size="14"></v-icon>{{b.comments}}</span>
+                </div>
+              </div>
+            </a>
+          </div>
+          <div class="empty" v-else>还没有发布过笔记</div>
+        </el-tab-pane>
+        <el-tab-pane label="评价" name="2">
+          <div class="empty">评价功能开发中</div>
+        </el-tab-pane>
+        <el-tab-pane label="粉丝" name="3">
+          <div class="empty">粉丝功能开发中</div>
+        </el-tab-pane>
+        <el-tab-pane label="关注" name="4">
+          <div class="blog-list" @scroll="onScroll">
+            <a class="feed" v-for="b in blogs2" :key="b.id" :href="'/blog-detail.html?id=' + b.id">
+              <img :src="b.img" alt="">
+              <div class="b">
+                <h3>{{b.title}}</h3>
+                <div class="f">
+                  <img class="avatar" :src="b.icon || '/imgs/icons/default-icon.png'" alt="">
+                  <span class="n">{{b.name}}</span>
+                  <em :class="{on: b.isLike}" @click.prevent="addLike(b)"><v-icon :name="b.isLike ? 'heart-fill' : 'heart'" :size="14"></v-icon>{{b.liked}}</em>
+                </div>
+              </div>
+            </a>
+            <div class="empty" v-if="feedLoaded && blogs2.length === 0">关注的人还没有发布笔记</div>
+          </div>
+        </el-tab-pane>
+      </el-tabs>
+    </div>
+  </main>
+
+  <foot-bar :active-btn="4"></foot-bar>
+</div>
+
+<script src="./js/vue.js"></script>
+<script src="./js/icons.js"></script>
+<script src="./js/axios.min.js"></script>
+<script src="./js/element.js"></script>
+<script src="./js/common.js"></script>
+<script src="./js/footer.js"></script>
+<script>
+  const app = new Vue({
+    el: "#app",
+    data: {
+      user: "",
+      activeName: "1",
+      info: {},
+      blogs: [],
+      blogs2: [], // 关注的人的笔记
+      feedLoaded: false,
+      params: {
+        minTime: 0, // 上一次拉取到的时间戳
+        offset: 0, // 偏移量
+      },
+      isReachBottom: false,
+    },
+    created() {
+      this.queryUser();
+    },
+    methods: {
+      cover(b) { return (b.images || "").split(",")[0]; },
+      queryBlogs() {
+        axios.get("/blog/of/me")
+          .then(({data}) => this.blogs = data)
+          .catch(this.$message.error)
+      },
+      queryBlogsOfFollow(clear) {
+        if (clear) {
+          this.params.offset = 0;
+          this.params.minTime = new Date().getTime() + 1;
+        }
+        let {minTime, offset: os} = this.params;
+        axios.get("/blog/of/follow", {
+            params: {offset: os, lastId: minTime || new Date().getTime() + 1}
+          })
+          .then(({data}) => {
+            this.feedLoaded = true;
+            if (!data) {
+              return;
+            }
+            let {list, ...params} = data;
+            list.forEach(b => b.img = b.images.split(",")[0])
+            this.blogs2 = clear ? list : this.blogs2.concat(list);
+            this.params = params;
+          })
+          .catch(e => console.log(e))
+      },
+      queryUser() {
+        // 查询用户信息
+        axios.get("/user/me")
+          .then(({data}) => {
+            // 保存用户
+            this.user = data;
+            document.title = (data.nickName || "我") + " - 黑马点评";
+            // 查询用户详情
+            this.queryUserInfo();
+            // 查询用户笔记
+            this.queryBlogs();
+          })
+          .catch(err => {
+            location.href = "login.html"
+          })
+      },
+      goBack() {
+        history.back();
+      },
+      queryUserInfo() {
+        axios.get("/user/info/" + this.user.id)
+          .then(({data}) => {
+            if (!data) {
+              return
+            }
+            // 保存用户详情
+            this.info = data;
+            // 保存到本地
+            sessionStorage.setItem("userInfo", JSON.stringify(data))
+          })
+          .catch(err => {
+            this.$message.error(err);
+          })
+      },
+      toEdit() {
+        location.href = 'info-edit.html'
+      },
+      logout() {
+        axios.post("/user/logout")
+          .then(() => {
+            // 清理session
+            sessionStorage.removeItem("token")
+            // 跳转
+            location.href = "/"
+          })
+          .catch(this.$message.error)
+      },
+      handleClick(r) {
+        if (r.name === '4') {
+          this.queryBlogsOfFollow(true);
+        }
+      },
+      addLike(b) {
+        axios.put("/blog/like/" + b.id)
+          .then(() => this.queryBlogById(b))
+          .catch(err => this.$message.error(err))
+      },
+      queryBlogById(b) {
+        axios.get("/blog/" + b.id)
+          .then(({data}) => {
+            b.liked = data.liked;
+            b.isLike = data.isLike;
+          })
+          .catch(err => this.$message.error(err))
+      },
+      onScroll(e) {
+        let el = e.target;
+        if (el.scrollTop === 0) {
+          // 到顶部了，查询一次
+          this.queryBlogsOfFollow(true);
+        } else if (el.scrollTop + el.offsetHeight + 1 > el.scrollHeight && !this.isReachBottom) {
+          this.isReachBottom = true
+          // 再次查询下一页数据
+          this.queryBlogsOfFollow();
+        } else {
+          this.isReachBottom = false
+        }
+      }
+    }
+  })
+</script>
+</body>
+</html>

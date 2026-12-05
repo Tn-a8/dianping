@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>黑马点评 · 前端改版方案对比</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#F6F6F4;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",sans-serif;color:#111}
+  .wrap{max-width:1800px;margin:0 auto;padding:36px 36px 60px}
+  .eyebrow{font-size:12px;letter-spacing:.14em;color:#777;margin-bottom:10px}
+  h1{font-size:32px;margin:0 0 8px;letter-spacing:-.01em}
+  .lead{color:#555;font-size:15px;line-height:1.7;margin:0 0 22px;max-width:900px}
+  table{width:100%;border-collapse:collapse;background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.06);font-size:13.5px;margin-bottom:28px}
+  th,td{padding:12px 16px;border-bottom:1px solid #eee;text-align:left;vertical-align:top;line-height:1.55}
+  th{background:#fafafa;font-weight:600;font-size:13px;color:#555}
+  tr:last-child td{border-bottom:none}
+  td:first-child{width:120px;color:#666;white-space:nowrap}
+  .pick{display:inline-block;margin-top:2px;text-decoration:none;padding:5px 12px;border-radius:999px;font-size:12.5px;font-weight:600}
+  .pick.a{background:#111;color:#fff}
+  .pick.b{background:#007AFF;color:#fff}
+  .scheme{margin:0 0 28px}
+  .scheme-head{display:flex;align-items:baseline;gap:12px;margin-bottom:10px}
+  .scheme-head h2{font-size:20px;margin:0}
+  .scheme-head span{color:#666;font-size:13px}
+  .scheme-head a{margin-left:auto;font-size:13px;color:#007AFF;text-decoration:none}
+  iframe{width:100%;height:950px;border:1px solid #e3e3df;border-radius:12px;background:#EEEEEa}
+  .foot{color:#777;font-size:13px;line-height:1.7;border-top:1px solid #e3e3df;padding-top:16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="eyebrow">黑马点评 · 前端改版</div>
+  <h1>两套前端方案预览，挑一个</h1>
+  <p class="lead">当前前端是 Vue2 + Element UI 的移动端 H5（橙色 #ff6633 大色块 + 阴影卡片）。下面两套方案都覆盖了 4 个核心页面：首页、商户列表、商户详情、笔记详情，用的是你数据库里的真实商户、笔记标题和代金券数据做的静态预览，手机屏幕可以上下滑动查看。每套方案页顶部有设计要点和参考来源。</p>
+
+  <table>
+    <tr><th></th><th>方案 A · 简约风</th><th>方案 B · Apple 应用风</th></tr>
+    <tr><td>视觉基调</td><td>暖白 + 黑白灰 + 朱橙色点缀，像一本美食杂志</td><td>iOS 系统感：浅灰分组底、白色圆角卡、systemOrange</td></tr>
+    <tr><td>层级手段</td><td>留白、1px 细线、字重对比；无阴影</td><td>卡片圆角、分组列表、毛玻璃材质、分段控制</td></tr>
+    <tr><td>标题字号</td><td>首页城市 22px / 详情 26px</td><td>大标题 34pt / Title 2 22pt（Dynamic Type 规范）</td></tr>
+    <tr><td>图标</td><td>1.5px 线性图标，单色</td><td>SF Symbols 风格，分类用彩色圆角图标</td></tr>
+    <tr><td>底栏</td><td>细线上边框，中央黑色圆形发布键</td><td>毛玻璃 49pt + 安全区，选中态橙色</td></tr>
+    <tr><td>适合</td><td>想让内容（图片和笔记）成为主角，耐看、改动成本低</td><td>想要「系统级」的精致感，交互组件更丰富</td></tr>
+    <tr><td>落地成本</td><td>低：主要是重写 CSS，不动接口</td><td>中：重写 CSS + 少量 DOM 结构调整（分段控制、分组列表）</td></tr>
+    <tr><td>你的选择</td><td><a class="pick a" href="minimal.html" target="_blank">查看方案 A 全屏</a></td><td><a class="pick b" href="apple.html" target="_blank">查看方案 B 全屏</a></td></tr>
+  </table>
+
+  <section class="scheme">
+    <div class="scheme-head"><h2>方案 A · 简约风</h2><span>首页 / 商户列表 / 商户详情 / 笔记详情</span><a href="minimal.html" target="_blank">新窗口打开 ↗</a></div>
+    <iframe src="minimal.html?embed=1" title="方案 A 简约风"></iframe>
+  </section>
+  <section class="scheme">
+    <div class="scheme-head"><h2>方案 B · Apple 应用风</h2><span>首页 / 商户列表 / 商户详情 / 笔记详情</span><a href="apple.html" target="_blank">新窗口打开 ↗</a></div>
+    <iframe src="apple.html?embed=1" title="方案 B Apple 应用风"></iframe>
+  </section>
+
+  <p class="foot">看中哪一套，直接回复「A」或「B」。定了之后我会把它落地到 <code>nginx-1.18.0/html/hmdp</code> 下的 index / shop-list / shop-detail / blog-detail / info / login 等页面，接口调用和 Vue 逻辑保持不变。也可以混搭，比如「A 的配色 + B 的底栏」。</p>
+</div>
+</body>
+</html>
