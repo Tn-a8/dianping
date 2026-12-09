@@ -106,7 +106,7 @@ src/main/resources
 2. 代码里没有 `XGROUP CREATE`，消费者组 `g1` 依赖 Redis 里已有数据；Redis 一旦清空，`XREADGROUP` 报 `NOGROUP`，消费线程卡在 `handlePendingList` 的 `while(true)+sleep`，订单不再落库。pending 消息也只在异常时回扫，正常路径不重试。
 3. `createVoucherOrder` 没有事务、且被内部类 `this.` 自调用，事务注解不会生效；锁失败/已购买/库存不足走 `return`，外层仍 `XACK`，会丢消息但接口已返回订单号。
 4. `/upload/**`、`/shop/**`、`/voucher/**` 匿名可访问，`POST /shop`、`POST /voucher`、`POST /voucher/seckill` 未登录可调；`GET /upload/blog/delete?name=` 存在路径穿越，可删上传目录外的文件。
-5. `tb_voucher_order`、`tb_follow` 没有唯一索引，“一人一单”“关注去重”完全依赖 Redis。
+5. 唯一索引：`tb_voucher_order` 已补 `ui_user_voucher(user_id, voucher_id)`（2026-12-09，见 `src/main/resources/db/hmdp.sql`），重复插入现在抛 `DuplicateKeyException`，代码尚未捕获，详见 `docs/唯一索引与重复下单异常处理报告.md`；`tb_follow` 仍无唯一索引，“关注去重”完全依赖 Redis。
 6. `CacheClient.queryWithMutex` 拿锁失败后仍会在 `finally` 里 `unlock`，可能删掉别人的锁；递归重试没有上限。
 7. `RedisIdWorker` 的起始值 `20261116` 不是 epoch 秒，日期格式用了 `yyyy:mm:dd`（`mm` 是分钟），序列号按分钟而不是按天递增。
 8. `addSeckillVoucher` 在事务内写 Redis 库存，回滚后 Redis 会多出库存；`stock` 为空时 NPE。
