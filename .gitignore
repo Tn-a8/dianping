@@ -12,6 +12,9 @@ out/
 # AI 助手本地记忆（工具生成，不入库）
 .workbuddy/
 
+# 压测脚本与产物（含大体积日志与 manifest，不入库）
+stress-test/
+
 # 日志
 *.log
 logs/
