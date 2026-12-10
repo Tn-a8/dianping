@@ -14,6 +14,7 @@ import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
 import org.springframework.aop.framework.AopContext;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.redis.connection.stream.*;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
@@ -51,6 +52,8 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
     private StringRedisTemplate stringRedisTemplate;
     @Resource
     private RedissonClient redissonClient;
+    @Resource
+    private VoucherOrderTxService voucherOrderTxService;
 
     private static final DefaultRedisScript<Long> SECKILL_SCRIPT;
 
@@ -184,27 +187,29 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
             // 4.判断是否获得锁成功
             if (!isLock) {
                 // 获取锁失败，直接返回失败或者重试
-                log.error("不允许重复下单！");
+                log.warn("不允许重复下单！");
                 return;
             }
             try {
                 //5 用户一人一单
-                //5.1 查询用户是否购买
+                //5.1 查询用户是否购买（快速路径，挡掉绝大多数重复，避免频繁抛异常）
                 int count = query().eq("user_id", userId).eq("voucher_id", voucherOrder.getVoucherId()).count();
                 //5.2 判断是否购买
                 if (count > 0) {
-                    log.error("用户已购买过该优惠券");
+                    log.warn("用户已购买过该优惠券");
                     return;
                 }
-                //6 扣减库存
-                boolean sucess = seckillVoucherService.update().setSql("stock = stock - 1")
-                        .eq("voucher_id", voucherOrder.getVoucherId()).gt("stock", 0).update();
-                if (!sucess) {
-                    log.error("库存不足");
-                    return;
+                //6 扣减库存 + 写入订单（同一事务，唯一索引冲突时库存一起回滚）
+                try {
+                    voucherOrderTxService.createOrder(voucherOrder);
+                } catch (DuplicateKeyException e) {
+                    // 唯一索引兜底：并发下已有同 user+voucher 订单，库存已随事务回滚，不会少卖
+                    log.warn("唯一索引拦截重复下单，user={}, voucher={}", userId, voucherOrder.getVoucherId());
+                } catch (IllegalStateException e) {
+                    // 库存不足，订单丢弃
+                    log.warn("库存不足，订单丢弃，user={}, voucher={}", userId, voucherOrder.getVoucherId());
                 }
-                save(voucherOrder);
-            }  finally {
+            } finally {
                 redisLock.unlock();
             }
 
