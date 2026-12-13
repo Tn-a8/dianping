@@ -18,6 +18,10 @@ public class RedisConstants {
     public static final Long LOCK_SHOP_TTL = 10L;
 
     public static final String SECKILL_STOCK_KEY = "seckill:stock:";
+    public static final String SECKILL_ORDER_KEY = "seckill:order:";
+    // RocketMQ 事务消息的受理标记：本地事务（Lua）执行成功后才写入，Broker 回查时用它判定是否提交
+    public static final String SECKILL_REQ_KEY = "seckill:req:";
+    public static final Long SECKILL_REQ_TTL = 172800L;
     public static final String BLOG_LIKED_KEY = "blog:liked:";
     public static final String FEED_KEY = "feed:";
     public static final String SHOP_GEO_KEY = "shop:geo:";

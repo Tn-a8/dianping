@@ -4,27 +4,21 @@ import cn.hutool.core.bean.BeanUtil;
 import com.hmdp.dto.Result;
 import com.hmdp.entity.VoucherOrder;
 import com.hmdp.mapper.VoucherOrderMapper;
-import com.hmdp.service.ISeckillVoucherService;
+import com.hmdp.mq.SeckillOrderSender;
 import com.hmdp.service.IVoucherOrderService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.hmdp.utils.RedisIdWorker;
-import com.hmdp.utils.UserHolder;
 import lombok.extern.slf4j.Slf4j;
 import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
-import org.springframework.aop.framework.AopContext;
-import org.springframework.core.io.ClassPathResource;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.redis.connection.stream.*;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import javax.annotation.PostConstruct;
 import javax.annotation.Resource;
 import java.time.Duration;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ArrayBlockingQueue;
@@ -45,29 +39,30 @@ import java.util.concurrent.Executors;
 public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, VoucherOrder> implements IVoucherOrderService {
 
     @Resource
-    private ISeckillVoucherService seckillVoucherService;
-    @Resource
-    private RedisIdWorker redisIdWorker;
-    @Resource
     private StringRedisTemplate stringRedisTemplate;
     @Resource
     private RedissonClient redissonClient;
     @Resource
     private VoucherOrderTxService voucherOrderTxService;
+    @Resource
+    private SeckillOrderSender seckillOrderSender;
 
-    private static final DefaultRedisScript<Long> SECKILL_SCRIPT;
-
-    static {
-        SECKILL_SCRIPT = new DefaultRedisScript<>();
-        SECKILL_SCRIPT.setLocation(new ClassPathResource("seckill.lua"));
-        SECKILL_SCRIPT.setResultType(Long.class);
-    }
+    /**
+     * 投递方式：stream（默认）| rocketmq。
+     * rocketmq 模式下由 SeckillOrderConsumer 消费，本类的 Stream 消费线程不启动。
+     */
+    @Value("${hmdp.mq.type:stream}")
+    private String mqType;
 
     private static final ExecutorService SECKILL_ORDER_EXECUTOR = Executors.newSingleThreadExecutor();
 
     //在类初始化之后执行，因为当这个类初始化好了之后，随时都是有可能要执行的
     @PostConstruct
     private void init() {
+        if (!"stream".equalsIgnoreCase(mqType)) {
+            log.info("当前投递方式为 {}，不启动 Redis Stream 消费线程", mqType);
+            return;
+        }
         SECKILL_ORDER_EXECUTOR.submit(new VoucherOrderHandler());
     }
 
@@ -159,21 +154,10 @@ public class VoucherOrderServiceImpl extends ServiceImpl<VoucherOrderMapper, Vou
 //            }
 //        }
     }
-
         @Override
         public Result seckillVoucher(Long voucherId) {
-            Long userId = UserHolder.getUser().getId();
-            Long orderId = redisIdWorker.nextId("order");
-            //1 执行lua脚本
-            Long result = stringRedisTemplate.execute(SECKILL_SCRIPT,
-                    Collections.emptyList(), voucherId.toString(), userId.toString(), orderId.toString());
-            int r = result.intValue();
-            //2 判断结果是否为0
-            if (r != 0) {
-                return Result.fail(r == 1 ? "库存不足" : "不能 重复下单");
-            }
-            //4 返回订单id
-            return Result.ok(orderId);
+            // 具体投递方式由 SeckillOrderSender 的实现决定（stream / rocketmq）
+            return seckillOrderSender.send(voucherId);
         }
 
 

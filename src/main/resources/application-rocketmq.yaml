@@ -1,0 +1,13 @@
+# 秒杀订单走 RocketMQ 事务消息时激活本 profile：
+#   启动参数加 --spring.profiles.active=rocketmq，或在 IDE 里勾选 rocketmq
+# 回滚到 Redis Stream：去掉该 profile 即可，无需改代码
+hmdp:
+  mq:
+    type: rocketmq
+
+rocketmq:
+  name-server: <ROCKETMQ_NAME_SERVER>
+  producer:
+    group: hmdp-seckill-tx-producer
+    send-message-timeout: 3000
+    retry-times-when-send-failed: 2
