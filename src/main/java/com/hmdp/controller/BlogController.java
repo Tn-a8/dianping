@@ -39,6 +39,22 @@ public class BlogController {
         return blogService.saveBlog(blog);
     }
 
+    /**
+     * 修改本人探店笔记（仅允许修改白名单字段）
+     */
+    @PutMapping
+    public Result updateBlog(@RequestBody Blog blog) {
+        return blogService.updateBlog(blog);
+    }
+
+    /**
+     * 删除本人探店笔记（级联清理评论与点赞集合）
+     */
+    @DeleteMapping("/{id}")
+    public Result deleteBlog(@PathVariable("id") Long id) {
+        return blogService.deleteBlog(id);
+    }
+
     @PutMapping("/like/{id}")
     public Result likeBlog(@PathVariable("id") Long id) {
         // 修改点赞数量

@@ -24,5 +24,20 @@ public interface IBlogService extends IService<Blog> {
 
     Result saveBlog(Blog blog);
 
+    /**
+     * 修改本人探店笔记
+     */
+    Result updateBlog(Blog blog);
+
+    /**
+     * 删除本人探店笔记
+     */
+    Result deleteBlog(Long id);
+
+    /**
+     * 无作者校验的公共笔记级联删除（供用户端本人删除与后台管理删除复用）
+     */
+    boolean removeBlogCascade(Long blogId);
+
     Result queryBlogOfFollow(Long max, Integer offset);
 }

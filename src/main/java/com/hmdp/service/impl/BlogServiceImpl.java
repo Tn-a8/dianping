@@ -3,14 +3,17 @@ package com.hmdp.service.impl;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.util.BooleanUtil;
 import cn.hutool.core.util.StrUtil;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.conditions.query.QueryChainWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.hmdp.dto.Result;
 import com.hmdp.dto.ScrollResult;
 import com.hmdp.dto.UserDTO;
 import com.hmdp.entity.Blog;
+import com.hmdp.entity.BlogComments;
 import com.hmdp.entity.Follow;
 import com.hmdp.entity.User;
+import com.hmdp.mapper.BlogCommentsMapper;
 import com.hmdp.mapper.BlogMapper;
 import com.hmdp.service.IBlogService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -22,6 +25,7 @@ import com.hmdp.utils.UserHolder;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ZSetOperations;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import javax.annotation.Resource;
 import java.util.ArrayList;
@@ -48,6 +52,8 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
     private StringRedisTemplate stringRedisTemplate;
     @Resource
     private IFollowService followService;
+    @Resource
+    private BlogCommentsMapper blogCommentsMapper;
 
     @Override
     public Result queryHotBlog(Integer current) {
@@ -164,6 +170,85 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
         return Result.ok(blog.getId());
     }
 
+    /**
+     * 修改本人探店笔记，仅允许通过字段白名单更新 title/content/images/shopId
+     */
+    @Override
+    public Result updateBlog(Blog blog) {
+        if (blog == null || blog.getId() == null) {
+            return Result.fail("笔记id不能为空");
+        }
+        Blog existing = baseMapper.selectById(blog.getId());
+        if (existing == null) {
+            return Result.fail("探店笔记不存在");
+        }
+        Long currentUserId = UserHolder.getUser().getId();
+        if (!currentUserId.equals(existing.getUserId())) {
+            return Result.fail("无权修改他人笔记");
+        }
+        if (blog.getTitle() == null && blog.getContent() == null
+                && blog.getImages() == null && blog.getShopId() == null) {
+            return Result.fail("无可更新的笔记内容");
+        }
+        // 显式白名单构造更新对象，严禁覆盖 userId / liked / comments
+        Blog updateEntity = new Blog();
+        updateEntity.setId(existing.getId());
+        updateEntity.setTitle(blog.getTitle());
+        updateEntity.setContent(blog.getContent());
+        updateEntity.setImages(blog.getImages());
+        updateEntity.setShopId(blog.getShopId());
+        int updated = baseMapper.updateById(updateEntity);
+        if (updated <= 0) {
+            return Result.fail("修改笔记失败");
+        }
+        return Result.ok();
+    }
+
+    /**
+     * 删除本人探店笔记，校验作者身份后调用公共级联删除
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Result deleteBlog(Long id) {
+        if (id == null) {
+            return Result.fail("笔记id不能为空");
+        }
+        Blog existing = baseMapper.selectById(id);
+        if (existing == null) {
+            return Result.fail("探店笔记不存在");
+        }
+        Long currentUserId = UserHolder.getUser().getId();
+        if (!currentUserId.equals(existing.getUserId())) {
+            return Result.fail("无权删除他人笔记");
+        }
+        boolean removed = removeBlogCascade(id);
+        if (!removed) {
+            return Result.fail("探店笔记不存在");
+        }
+        return Result.ok();
+    }
+
+    /**
+     * 公共笔记级联删除：同事务删除 tb_blog 与关联 tb_blog_comments，并清理 Redis 点赞集合
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean removeBlogCascade(Long blogId) {
+        if (blogId == null) {
+            return false;
+        }
+        int deleted = baseMapper.deleteById(blogId);
+        if (deleted <= 0) {
+            return false;
+        }
+        QueryWrapper<BlogComments> commentWrapper = new QueryWrapper<>();
+        commentWrapper.eq("blog_id", blogId);
+        blogCommentsMapper.delete(commentWrapper);
+        // 清理该笔记对应的 Redis 点赞集合，不遍历清理粉丝 feed 收件箱
+        stringRedisTemplate.delete(RedisConstants.BLOG_LIKED_KEY + blogId);
+        return true;
+    }
+
     @Override
     public Result queryBlogOfFollow(Long max, Integer offset) {
         // 1.获取当前用户
@@ -180,6 +265,9 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
         int os = 1;
         List<Long> ids = new ArrayList<>(typedTuples.size());
         for(ZSetOperations.TypedTuple<String> tuple : typedTuples){
+            if (tuple == null || tuple.getValue() == null || tuple.getScore() == null) {
+                continue;
+            }
             // 4.1.获取id
             ids.add(Long.valueOf(tuple.getValue()));
             // 4.2.获取分数(时间戳）
@@ -193,9 +281,25 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
             }
         }
         os = minTime == max ? os + offset : os;
-        // 5.根据id查询blog
+        if (ids.isEmpty()) {
+            ScrollResult emptyResult = new ScrollResult();
+            emptyResult.setList(Collections.emptyList());
+            emptyResult.setOffset(os);
+            emptyResult.setMinTime(minTime);
+            return Result.ok(emptyResult);
+        }
+        // 5.根据id查询blog（兼容部分或全部笔记已被物理删除的情况）
         String idStr = StrUtil.join(",", ids);
-        List<Blog> blogs = query().in("id", ids).last("ORDER BY FIELD(id," + idStr + ")").list();
+        QueryWrapper<Blog> queryWrapper = new QueryWrapper<>();
+        queryWrapper.in("id", ids).last("ORDER BY FIELD(id," + idStr + ")");
+        List<Blog> blogs = baseMapper.selectList(queryWrapper);
+        if (blogs == null || blogs.isEmpty()) {
+            ScrollResult emptyResult = new ScrollResult();
+            emptyResult.setList(Collections.emptyList());
+            emptyResult.setOffset(os);
+            emptyResult.setMinTime(minTime);
+            return Result.ok(emptyResult);
+        }
         for (Blog blog : blogs){
             // 5.1.查询blog有关的用户
             queryBlogUser(blog);
@@ -214,6 +318,9 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
     private void queryBlogUser(Blog blog) {
         Long userId = blog.getUserId();
         User user = userService.getById(userId);
+        if (user == null) {
+            return;
+        }
         blog.setName(user.getNickName());
         blog.setIcon(user.getIcon());
     }
