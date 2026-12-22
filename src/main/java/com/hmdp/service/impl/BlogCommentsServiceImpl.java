@@ -44,6 +44,8 @@ public class BlogCommentsServiceImpl extends ServiceImpl<BlogCommentsMapper, Blo
     @Resource
     private IUserService userService;
 
+    private static final int MAX_COMMENT_LENGTH = 255;
+
     /**
      * 发表探店评论（一级评论 parentId=0，二级回复 parentId>0 且维持两级结构）
      */
@@ -55,6 +57,10 @@ public class BlogCommentsServiceImpl extends ServiceImpl<BlogCommentsMapper, Blo
         }
         if (StrUtil.isBlank(comment.getContent())) {
             return Result.fail("评论内容不能为空");
+        }
+        String trimmedContent = comment.getContent().trim();
+        if (trimmedContent.length() > MAX_COMMENT_LENGTH) {
+            return Result.fail("评论内容不能超过255字");
         }
         // 1. 校验笔记存在
         Blog blog = blogMapper.selectById(comment.getBlogId());
@@ -100,7 +106,7 @@ public class BlogCommentsServiceImpl extends ServiceImpl<BlogCommentsMapper, Blo
         toSave.setBlogId(comment.getBlogId());
         toSave.setParentId(parentId);
         toSave.setAnswerId(answerId);
-        toSave.setContent(comment.getContent().trim());
+        toSave.setContent(trimmedContent);
         toSave.setLiked(0);
         toSave.setStatus(0);
         baseMapper.insert(toSave);

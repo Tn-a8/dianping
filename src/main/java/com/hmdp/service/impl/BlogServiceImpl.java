@@ -150,6 +150,23 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
 
     @Override
     public Result saveBlog(Blog blog) {
+        if (blog == null) {
+            return Result.fail("笔记内容不能为空");
+        }
+        if (blog.getShopId() == null) {
+            return Result.fail("请选择关联商户");
+        }
+        if (StrUtil.isBlank(blog.getTitle())) {
+            return Result.fail("笔记标题不能为空");
+        }
+        if (StrUtil.isBlank(blog.getContent())) {
+            return Result.fail("笔记正文不能为空");
+        }
+        if (StrUtil.isBlank(blog.getImages())) {
+            return Result.fail("请至少上传一张照片");
+        }
+        blog.setTitle(blog.getTitle().trim());
+        blog.setContent(blog.getContent().trim());
         // 1.获取登录用户
         UserDTO user = UserHolder.getUser();
         blog.setUserId(user.getId());

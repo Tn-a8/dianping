@@ -12,7 +12,9 @@ local stockKey = 'seckill:stock:' .. voucherId
 -- 2.2.订单key
 local orderKey = 'seckill:order:' .. voucherId
 
-if (tonumber((redis.call('get', stockKey))) <= 0) then
+-- 库存 key 不存在时按 0 处理，避免 tonumber(nil) 比较报错
+local stock = tonumber(redis.call('get', stockKey) or '0')
+if (stock <= 0) then
     return 1
 end
 

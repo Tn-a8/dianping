@@ -123,8 +123,8 @@ class RocketMqSeckillOrderSenderTest {
     }
 
     @Test
-    @DisplayName("本地事务 UNKNOW（交由回查）时仍返回受理的订单 id")
-    void send_unknownState_returnsOkWithOrderId() {
+    @DisplayName("本地事务 UNKNOW（交由回查）时返回确认中提示，避免虚假下单成功")
+    void send_unknownState_returnsFailPendingConfirmation() {
         when(redisIdWorker.nextId("order")).thenReturn(90004L);
         TransactionSendResult txResult = new TransactionSendResult();
         txResult.setLocalTransactionState(LocalTransactionState.UNKNOW);
@@ -134,8 +134,21 @@ class RocketMqSeckillOrderSenderTest {
 
         Result result = sender.send(200L);
 
-        assertTrue(result.getSuccess());
-        assertEquals(90004L, result.getData());
+        assertFalse(Boolean.TRUE.equals(result.getSuccess()));
+        assertEquals("下单结果确认中，请稍后查询订单", result.getErrorMsg());
+    }
+
+    @Test
+    @DisplayName("事务发送返回 null 时返回确认中提示")
+    void send_nullResult_returnsFailPendingConfirmation() {
+        when(redisIdWorker.nextId("order")).thenReturn(90006L);
+        when(rocketMQTemplate.sendMessageInTransaction(anyString(), any(Message.class), any()))
+                .thenReturn(null);
+
+        Result result = sender.send(200L);
+
+        assertFalse(Boolean.TRUE.equals(result.getSuccess()));
+        assertEquals("下单结果确认中，请稍后查询订单", result.getErrorMsg());
     }
 
     @Test

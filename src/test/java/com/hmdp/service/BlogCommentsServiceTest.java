@@ -357,4 +357,31 @@ class BlogCommentsServiceTest {
         assertFalse(Boolean.TRUE.equals(result.getSuccess()));
         verify(blogCommentsMapper, never()).deleteById(any());
     }
+
+    @Test
+    @DisplayName("CMT-13: 评论超过 255 字符时直接返回失败不写库，正好 255 字符允许提交")
+    void saveComment_overMaxLength_returnsFailAndExact255Allowed() {
+        StringBuilder sb256 = new StringBuilder();
+        for (int i = 0; i < 256; i++) {
+            sb256.append('好');
+        }
+        Result overRes = blogCommentsService.saveComment(
+                new BlogComments().setBlogId(1L).setParentId(0L).setContent(sb256.toString()));
+        assertFalse(Boolean.TRUE.equals(overRes.getSuccess()));
+        assertEquals("评论内容不能超过255字", overRes.getErrorMsg());
+        verify(blogMapper, never()).selectById(any());
+        verify(blogCommentsMapper, never()).insert(any());
+
+        // 恰好 255 字（带首尾空白）允许通过
+        String exact255 = "  " + sb256.substring(0, 255) + "  ";
+        when(blogMapper.selectById(1L)).thenReturn(new Blog().setId(1L));
+        when(blogCommentsMapper.insert(any(BlogComments.class))).thenAnswer(inv -> {
+            ((BlogComments) inv.getArgument(0)).setId(201L);
+            return 1;
+        });
+        Result okRes = blogCommentsService.saveComment(
+                new BlogComments().setBlogId(1L).setParentId(0L).setContent(exact255));
+        assertTrue(Boolean.TRUE.equals(okRes.getSuccess()));
+        assertEquals(201L, okRes.getData());
+    }
 }

@@ -56,9 +56,15 @@ public class RocketMqSeckillOrderSender implements SeckillOrderSender {
         }
 
         if (sendResult != null
+                && sendResult.getLocalTransactionState() == LocalTransactionState.COMMIT_MESSAGE) {
+            return Result.ok(orderId);
+        }
+        if (sendResult != null
                 && sendResult.getLocalTransactionState() == LocalTransactionState.ROLLBACK_MESSAGE) {
             return Result.fail(ctx.getLuaCode() == 1 ? "库存不足" : "不能重复下单");
         }
-        return Result.ok(orderId);
+        log.warn("秒杀事务消息状态未决，交由 Broker 回查, orderId={}, state={}",
+                orderId, sendResult == null ? null : sendResult.getLocalTransactionState());
+        return Result.fail("下单结果确认中，请稍后查询订单");
     }
 }

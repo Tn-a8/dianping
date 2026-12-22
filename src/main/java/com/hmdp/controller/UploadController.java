@@ -10,6 +10,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.UUID;
 
 @Slf4j
@@ -36,12 +37,34 @@ public class UploadController {
 
     @GetMapping("/blog/delete")
     public Result deleteBlogImg(@RequestParam("name") String filename) {
-        File file = new File(SystemConstants.IMAGE_UPLOAD_DIR, filename);
-        if (file.isDirectory()) {
+        return deleteBlogImg(SystemConstants.IMAGE_UPLOAD_DIR, filename);
+    }
+
+    /**
+     * 删除上传目录内的图片文件，校验规范路径防止 ../ 路径穿越删除目录外文件
+     */
+    Result deleteBlogImg(String uploadDir, String filename) {
+        if (StrUtil.isBlank(filename) || filename.contains("..")) {
             return Result.fail("错误的文件名称");
         }
-        FileUtil.del(file);
-        return Result.ok();
+        try {
+            File baseDir = new File(uploadDir).getCanonicalFile();
+            File file = new File(baseDir, filename).getCanonicalFile();
+            Path basePath = baseDir.toPath().normalize();
+            Path targetPath = file.toPath().normalize();
+            if (!targetPath.startsWith(basePath) || targetPath.equals(basePath)) {
+                log.warn("拦截非法文件删除路径: {}", filename);
+                return Result.fail("非法文件路径");
+            }
+            if (file.isDirectory()) {
+                return Result.fail("错误的文件名称");
+            }
+            FileUtil.del(file);
+            return Result.ok();
+        } catch (IOException e) {
+            log.warn("解析待删除文件路径失败: {}", filename, e);
+            return Result.fail("错误的文件名称");
+        }
     }
 
     private String createNewFileName(String originalFilename) {

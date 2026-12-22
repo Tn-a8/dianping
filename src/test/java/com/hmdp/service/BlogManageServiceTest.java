@@ -221,4 +221,26 @@ class BlogManageServiceTest {
         assertEquals(100L, scrollResult.getMinTime());
         assertEquals(1, scrollResult.getOffset());
     }
+
+    @Test
+    @DisplayName("BLOG-09: 发笔记缺少关联商户或标题/正文/图片空白时返回失败，不触发写库 500")
+    void saveBlog_missingRequiredFields_returnsFailWithoutInsert() {
+        Result noShop = blogService.saveBlog(new Blog().setTitle("标题").setContent("正文").setImages("/a.jpg"));
+        assertFalse(Boolean.TRUE.equals(noShop.getSuccess()));
+        assertEquals("请选择关联商户", noShop.getErrorMsg());
+
+        Result noTitle = blogService.saveBlog(new Blog().setShopId(1L).setTitle("  ").setContent("正文").setImages("/a.jpg"));
+        assertFalse(Boolean.TRUE.equals(noTitle.getSuccess()));
+        assertEquals("笔记标题不能为空", noTitle.getErrorMsg());
+
+        Result noContent = blogService.saveBlog(new Blog().setShopId(1L).setTitle("标题").setContent("").setImages("/a.jpg"));
+        assertFalse(Boolean.TRUE.equals(noContent.getSuccess()));
+        assertEquals("笔记正文不能为空", noContent.getErrorMsg());
+
+        Result noImages = blogService.saveBlog(new Blog().setShopId(1L).setTitle("标题").setContent("正文").setImages(" "));
+        assertFalse(Boolean.TRUE.equals(noImages.getSuccess()));
+        assertEquals("请至少上传一张照片", noImages.getErrorMsg());
+
+        verify(blogMapper, never()).insert(any());
+    }
 }
