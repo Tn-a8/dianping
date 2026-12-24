@@ -41,15 +41,28 @@ public class UploadController {
     }
 
     /**
-     * 删除上传目录内的图片文件，校验规范路径防止 ../ 路径穿越删除目录外文件
+     * 删除上传目录内的图片文件：兼容剥离前导 /imgs 前缀，校验规范路径防 ../ 穿越，并校验文件真实存在
      */
     Result deleteBlogImg(String uploadDir, String filename) {
-        if (StrUtil.isBlank(filename) || filename.contains("..")) {
+        if (StrUtil.isBlank(filename)) {
+            return Result.fail("错误的文件名称");
+        }
+        String normalized = filename.trim().replace('\\', '/');
+        if (normalized.contains("..")) {
+            return Result.fail("错误的文件名称");
+        }
+        // 兼容前端传入带 /imgs 前缀的相对展示路径，避免与 IMAGE_UPLOAD_DIR 重复拼接 imgs 目录
+        if (normalized.startsWith("/imgs/")) {
+            normalized = normalized.substring("/imgs".length());
+        } else if (normalized.startsWith("imgs/")) {
+            normalized = normalized.substring("imgs".length());
+        }
+        if (StrUtil.isBlank(normalized)) {
             return Result.fail("错误的文件名称");
         }
         try {
             File baseDir = new File(uploadDir).getCanonicalFile();
-            File file = new File(baseDir, filename).getCanonicalFile();
+            File file = new File(baseDir, normalized).getCanonicalFile();
             Path basePath = baseDir.toPath().normalize();
             Path targetPath = file.toPath().normalize();
             if (!targetPath.startsWith(basePath) || targetPath.equals(basePath)) {
@@ -59,7 +72,15 @@ public class UploadController {
             if (file.isDirectory()) {
                 return Result.fail("错误的文件名称");
             }
-            FileUtil.del(file);
+            if (!file.exists()) {
+                log.warn("待删除图片文件不存在: {}", file.getPath());
+                return Result.fail("文件不存在");
+            }
+            boolean deleted = FileUtil.del(file);
+            if (!deleted) {
+                log.warn("删除图片文件失败: {}", file.getPath());
+                return Result.fail("文件删除失败");
+            }
             return Result.ok();
         } catch (IOException e) {
             log.warn("解析待删除文件路径失败: {}", filename, e);

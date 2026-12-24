@@ -4,6 +4,8 @@ import cn.hutool.core.util.BooleanUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.hmdp.dto.Result;
 import com.hmdp.entity.Shop;
 import com.hmdp.mapper.ShopMapper;
@@ -11,6 +13,7 @@ import com.hmdp.service.IShopService;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.hmdp.utils.CacheClient;
 import com.hmdp.utils.RedisData;
+import com.hmdp.utils.SystemConstants;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -221,5 +224,27 @@ public class ShopServiceImpl extends ServiceImpl<ShopMapper, Shop> implements IS
         //2.删除redis
         stringRedisTemplate.delete(CACHE_SHOP_KEY + id);
         return Result.ok();
+    }
+
+    /**
+     * 根据商铺类型分页查询商铺，按白名单支持 comments（人气）/ score（评分）降序排序，其余退化为默认 id 升序
+     */
+    @Override
+    public Result queryShopByType(Integer typeId, Integer current, String sortBy) {
+        if (typeId == null) {
+            return Result.fail("商铺类型不能为空");
+        }
+        int pageNo = (current == null || current < 1) ? 1 : current;
+        QueryWrapper<Shop> queryWrapper = new QueryWrapper<>();
+        queryWrapper.eq("type_id", typeId);
+        if ("comments".equals(sortBy)) {
+            queryWrapper.orderByDesc("comments").orderByAsc("id");
+        } else if ("score".equals(sortBy)) {
+            queryWrapper.orderByDesc("score").orderByAsc("id");
+        } else {
+            queryWrapper.orderByAsc("id");
+        }
+        Page<Shop> page = baseMapper.selectPage(new Page<>(pageNo, SystemConstants.DEFAULT_PAGE_SIZE), queryWrapper);
+        return Result.ok(page.getRecords());
     }
 }

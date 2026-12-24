@@ -85,7 +85,7 @@ src/main/resources
 
 - 登录：`POST /user/code?phone=` 生成验证码写 `login:code:{phone}`（2 分钟）；`POST /user/login` 校验后写 `login:token:{uuid}` 的 Hash，返回 token 字符串。
 - 请求头 `authorization: <token>`；`RefreshTokenInterceptor`（order=0）解析 Hash → `UserHolder`（ThreadLocal）→ 刷新 TTL（36000 分钟），`afterCompletion` 清理 ThreadLocal。
-- `LoginInterceptor`（order=1）只做“ThreadLocal 里有没有用户”的判断；白名单在 `MvcConfig#addInterceptors`（`/shop/**`、`/voucher/**`、`/shop-type/**`、`/upload/**`、`/blog/hot`、`/user/code`、`/user/login`）。
+- `LoginInterceptor`（order=1）只做“ThreadLocal 里有没有用户”的判断；白名单在 `MvcConfig#addInterceptors`（`/shop/**`、`/voucher/**`、`/shop-type/**`、`/blog/hot`、`/user/code`、`/user/login`）。
 - 需要登录的接口里取用户一律 `UserHolder.getUser()`，**不要从参数或请求头自己解析 token**。
 
 ## 8. 核心链路
@@ -99,17 +99,11 @@ src/main/resources
 
 ## 9. 已知问题（改代码前先看）
 
-这些是已确认的缺陷，修之前先和用户确认优先级；**不要把它们当成“设计如此”而绕过**。
+以下为当前仍未解决的已知缺陷（原清单中其余问题已于 2026-12-21 ~ 2026-12-24 分三批修复，详见 `docs/待修复bug清单.md`），修之前先和用户确认优先级；**不要把它们当成“设计如此”而绕过**。
 
-1. `seckill.lua:15` 库存 key 不存在时 `tonumber(false)` → nil 比较，脚本报错，接口返回“服务器异常”。未走 `addSeckillVoucher` 预热的秒杀券一律抢不了。
-2. 代码里没有 `XGROUP CREATE`，消费者组 `g1` 依赖 Redis 里已有数据；Redis 一旦清空，`XREADGROUP` 报 `NOGROUP`，消费线程卡在 `handlePendingList` 的 `while(true)+sleep`，订单不再落库。pending 消息也只在异常时回扫，正常路径不重试。
-3. `createVoucherOrder` 没有事务、且被内部类 `this.` 自调用，事务注解不会生效；锁失败/已购买/库存不足走 `return`，外层仍 `XACK`，会丢消息但接口已返回订单号。
-4. `/upload/**`、`/shop/**`、`/voucher/**` 匿名可访问，`POST /shop`、`POST /voucher`、`POST /voucher/seckill` 未登录可调；`GET /upload/blog/delete?name=` 存在路径穿越，可删上传目录外的文件。
-5. 唯一索引：`tb_voucher_order` 已补 `ui_user_voucher(user_id, voucher_id)`（2026-12-09，见 `src/main/resources/db/hmdp.sql`），重复插入现在抛 `DuplicateKeyException`，代码尚未捕获，详见 `docs/唯一索引与重复下单异常处理报告.md`；`tb_follow` 仍无唯一索引，“关注去重”完全依赖 Redis。
-6. `CacheClient.queryWithMutex` 拿锁失败后仍会在 `finally` 里 `unlock`，可能删掉别人的锁；递归重试没有上限。
-7. `RedisIdWorker` 的起始值 `20261116` 不是 epoch 秒，日期格式用了 `yyyy:mm:dd`（`mm` 是分钟），序列号按分钟而不是按天递增。
-8. `addSeckillVoucher` 在事务内写 Redis 库存，回滚后 Redis 会多出库存；`stock` 为空时 NPE。
-9. 其他：点赞 DB 与 ZSet 非原子、`queryBlogUser` N+1 且用户不存在时 NPE、验证码登录后不失效、`/user/logout` 未实现、`BlogCommentsController` 是空类（评论接口 404）、`/shop/of/type` 忽略排序参数。
+1. `/shop/**`、`/voucher/**` 仍在 `LoginInterceptor` 白名单内，`POST/PUT /shop`、`POST /voucher`、`POST /voucher/seckill` 匿名可调（计划随 `docs/后台管理技术方案.md` 迁至 `/admin/**` 后统一收口；`/upload/**` 鉴权与路径穿越已修复）。
+2. `tb_follow` 尚无 `(user_id, follow_user_id)` 唯一索引，“关注去重”仍依赖业务与 Redis（`tb_voucher_order` 已补 `ui_user_voucher(user_id, voucher_id)` 且代码已捕获 `DuplicateKeyException`）。
+3. `BlogServiceImpl.queryBlogUser` 存在列表查询 N+1（用户不存在 NPE 已判空修复）。
 
 ## 10. 编码约定
 

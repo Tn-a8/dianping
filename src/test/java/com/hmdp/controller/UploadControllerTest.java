@@ -48,7 +48,7 @@ class UploadControllerTest {
     }
 
     @Test
-    @DisplayName("上传目录内的合法图片文件允许正常删除")
+    @DisplayName("上传目录内的合法图片文件允许正常删除（无 /imgs 前缀）")
     void deleteBlogImg_validFileInsideUploadDir_deletedSuccessfully(@TempDir Path tempRoot) throws Exception {
         Path uploadDir = Files.createDirectories(tempRoot.resolve("imgs"));
         Path blogDir = Files.createDirectories(uploadDir.resolve("blogs/1/2"));
@@ -59,5 +59,30 @@ class UploadControllerTest {
 
         assertTrue(Boolean.TRUE.equals(res.getSuccess()));
         assertFalse(Files.exists(imgFile));
+    }
+
+    @Test
+    @DisplayName("携带前导 /imgs 前缀时剥离重复目录并真实删除磁盘文件")
+    void deleteBlogImg_withImgsPrefix_deletesActualFile(@TempDir Path tempRoot) throws Exception {
+        Path uploadDir = Files.createDirectories(tempRoot.resolve("imgs"));
+        Path blogDir = Files.createDirectories(uploadDir.resolve("blogs/3/4"));
+        Path imgFile = blogDir.resolve("pic.jpg");
+        Files.write(imgFile, "img".getBytes(StandardCharsets.UTF_8));
+
+        Result res = uploadController.deleteBlogImg(uploadDir.toString(), "/imgs/blogs/3/4/pic.jpg");
+
+        assertTrue(Boolean.TRUE.equals(res.getSuccess()));
+        assertFalse(Files.exists(imgFile));
+    }
+
+    @Test
+    @DisplayName("待删除文件不存在时返回失败，不再静默返回成功")
+    void deleteBlogImg_nonExistentFile_returnsFail(@TempDir Path tempRoot) throws Exception {
+        Path uploadDir = Files.createDirectories(tempRoot.resolve("imgs"));
+
+        Result res = uploadController.deleteBlogImg(uploadDir.toString(), "/imgs/blogs/1/2/not_exist.jpg");
+
+        assertFalse(Boolean.TRUE.equals(res.getSuccess()));
+        assertEquals("文件不存在", res.getErrorMsg());
     }
 }

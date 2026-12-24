@@ -133,7 +133,7 @@ public class BlogCommentsServiceImpl extends ServiceImpl<BlogCommentsMapper, Blo
         wrapper.eq("blog_id", blogId)
                 .eq("parent_id", 0L)
                 .and(w -> w.isNull("status").or().ne("status", 2))
-                .orderByAsc("create_time");
+                .orderByAsc("create_time", "id");
         Page<BlogComments> page = baseMapper.selectPage(new Page<>(pageNo, SystemConstants.MAX_PAGE_SIZE), wrapper);
         List<BlogComments> records = page.getRecords();
         if (records == null || records.isEmpty()) {
@@ -155,7 +155,7 @@ public class BlogCommentsServiceImpl extends ServiceImpl<BlogCommentsMapper, Blo
         QueryWrapper<BlogComments> wrapper = new QueryWrapper<>();
         wrapper.eq("parent_id", parentId)
                 .and(w -> w.isNull("status").or().ne("status", 2))
-                .orderByAsc("create_time");
+                .orderByAsc("create_time", "id");
         Page<BlogComments> page = baseMapper.selectPage(new Page<>(pageNo, SystemConstants.MAX_PAGE_SIZE), wrapper);
         List<BlogComments> records = page.getRecords();
         if (records == null || records.isEmpty()) {

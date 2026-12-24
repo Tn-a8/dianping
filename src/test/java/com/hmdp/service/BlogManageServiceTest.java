@@ -8,6 +8,7 @@ import com.hmdp.entity.Blog;
 import com.hmdp.entity.User;
 import com.hmdp.mapper.BlogCommentsMapper;
 import com.hmdp.mapper.BlogMapper;
+import com.hmdp.service.impl.BlogLikeTxService;
 import com.hmdp.service.impl.BlogServiceImpl;
 import com.hmdp.utils.UserHolder;
 import org.junit.jupiter.api.AfterEach;
@@ -19,6 +20,8 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.redisson.api.RLock;
+import org.redisson.api.RedissonClient;
 import org.springframework.data.redis.core.DefaultTypedTuple;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ZSetOperations;
@@ -53,6 +56,15 @@ class BlogManageServiceTest {
 
     @Mock
     private ZSetOperations<String, String> zSetOperations;
+
+    @Mock
+    private RedissonClient redissonClient;
+
+    @Mock
+    private RLock rLock;
+
+    @Mock
+    private BlogLikeTxService blogLikeTxService;
 
     @InjectMocks
     private BlogServiceImpl blogService;
@@ -242,5 +254,89 @@ class BlogManageServiceTest {
         assertEquals("请至少上传一张照片", noImages.getErrorMsg());
 
         verify(blogMapper, never()).insert(any());
+    }
+
+    @Test
+    @DisplayName("BLOG-10: 新增笔记服务端强制初始化 liked=0 和 comments=0，避免前端显示空白")
+    void saveBlog_initializesLikedAndCommentsToZero() {
+        when(blogMapper.insert(any(Blog.class))).thenAnswer(inv -> {
+            ((Blog) inv.getArgument(0)).setId(88L);
+            return 1;
+        });
+        @SuppressWarnings("unchecked")
+        com.baomidou.mybatisplus.extension.conditions.query.QueryChainWrapper<com.hmdp.entity.Follow> chain =
+                mock(com.baomidou.mybatisplus.extension.conditions.query.QueryChainWrapper.class);
+        when(followService.query()).thenReturn(chain);
+        when(chain.eq("follow_user_id", 101L)).thenReturn(chain);
+        when(chain.list()).thenReturn(Collections.emptyList());
+
+        Blog req = new Blog()
+                .setShopId(1L)
+                .setTitle("  探店标题  ")
+                .setContent("  正文内容  ")
+                .setImages("/imgs/blogs/a.jpg")
+                .setLiked(999)
+                .setComments(null);
+
+        Result result = blogService.saveBlog(req);
+
+        assertTrue(Boolean.TRUE.equals(result.getSuccess()));
+        assertEquals(88L, result.getData());
+        ArgumentCaptor<Blog> captor = ArgumentCaptor.forClass(Blog.class);
+        verify(blogMapper).insert(captor.capture());
+        assertEquals(0, captor.getValue().getLiked());
+        assertEquals(0, captor.getValue().getComments());
+        assertEquals("探店标题", captor.getValue().getTitle());
+    }
+
+    @Test
+    @DisplayName("BLOG-11: likeBlog 获锁成功委托 BlogLikeTxService 并解锁；获锁失败直接拒绝且不误解锁")
+    void likeBlog_acquiresRedissonLockAndDelegatesToTxService() {
+        when(redissonClient.getLock("lock:blog:like:5:101")).thenReturn(rLock);
+        when(rLock.tryLock()).thenReturn(true);
+        when(blogLikeTxService.toggleLike(5L, 101L)).thenReturn(Result.ok());
+
+        Result okRes = blogService.likeBlog(5L);
+        assertTrue(Boolean.TRUE.equals(okRes.getSuccess()));
+        verify(blogLikeTxService).toggleLike(5L, 101L);
+        verify(rLock, times(1)).unlock();
+
+        // 获锁失败：返回频繁提示，不调用事务服务，绝不误解锁
+        reset(rLock, blogLikeTxService);
+        when(rLock.tryLock()).thenReturn(false);
+
+        Result busyRes = blogService.likeBlog(5L);
+        assertFalse(Boolean.TRUE.equals(busyRes.getSuccess()));
+        assertEquals("操作过于频繁，请稍后重试", busyRes.getErrorMsg());
+        verifyNoInteractions(blogLikeTxService);
+        verify(rLock, never()).unlock();
+    }
+
+    @Test
+    @DisplayName("BLOG-12: updateBlog 拒绝将标题/正文/图片改为空串，允许传 null 做部分字段更新")
+    void updateBlog_blankFieldsRejectedAndNullPartialUpdateAllowed() {
+        when(blogMapper.selectById(5L)).thenReturn(new Blog().setId(5L).setUserId(101L));
+
+        Result blankTitle = blogService.updateBlog(new Blog().setId(5L).setTitle("   "));
+        assertFalse(Boolean.TRUE.equals(blankTitle.getSuccess()));
+        assertEquals("笔记标题不能为空", blankTitle.getErrorMsg());
+
+        Result blankContent = blogService.updateBlog(new Blog().setId(5L).setContent(""));
+        assertFalse(Boolean.TRUE.equals(blankContent.getSuccess()));
+        assertEquals("笔记正文不能为空", blankContent.getErrorMsg());
+
+        Result blankImages = blogService.updateBlog(new Blog().setId(5L).setImages("  "));
+        assertFalse(Boolean.TRUE.equals(blankImages.getSuccess()));
+        assertEquals("请至少上传一张照片", blankImages.getErrorMsg());
+        verify(blogMapper, never()).updateById(any());
+
+        // 仅更新正文（title/images 为 null 表示不修改）允许通过
+        when(blogMapper.updateById(any(Blog.class))).thenReturn(1);
+        Result partialRes = blogService.updateBlog(new Blog().setId(5L).setContent("  仅改正文  "));
+        assertTrue(Boolean.TRUE.equals(partialRes.getSuccess()));
+        ArgumentCaptor<Blog> captor = ArgumentCaptor.forClass(Blog.class);
+        verify(blogMapper).updateById(captor.capture());
+        assertNull(captor.getValue().getTitle());
+        assertEquals("仅改正文", captor.getValue().getContent());
     }
 }

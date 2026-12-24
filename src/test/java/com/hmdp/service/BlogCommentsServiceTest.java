@@ -235,12 +235,13 @@ class BlogCommentsServiceTest {
         assertEquals("小红", list.get(1).getNickName());
         assertEquals("/b.png", list.get(1).getIcon());
 
-        // 校验仅批量调用 1 次 listByIds，且 SQL 条件含 status IS NULL OR status <> 2
+        // 校验仅批量调用 1 次 listByIds，SQL 条件含 status 过滤且按 create_time, id 稳定升序
         verify(userService, times(1)).listByIds(any(Collection.class));
         ArgumentCaptor<QueryWrapper<BlogComments>> wrapperCaptor = ArgumentCaptor.forClass(QueryWrapper.class);
         verify(blogCommentsMapper).selectPage(any(Page.class), wrapperCaptor.capture());
         String sqlSegment = wrapperCaptor.getValue().getSqlSegment();
         assertTrue(sqlSegment.contains("status IS NULL") && sqlSegment.contains("status <>"));
+        assertTrue(sqlSegment.contains("ORDER BY create_time ASC,id ASC"), "实际 SQL: " + sqlSegment);
     }
 
     @Test

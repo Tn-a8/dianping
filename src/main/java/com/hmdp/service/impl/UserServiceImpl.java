@@ -102,6 +102,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         stringRedisTemplate.opsForHash().putAll(tokenkey, userMap);
         // 7.4.设置token有效期
         stringRedisTemplate.expire(tokenkey, LOGIN_USER_TTL, TimeUnit.MINUTES);
+        // 7.5.登录成功后立即失效短信验证码，防止 2 分钟内重复使用
+        stringRedisTemplate.delete(LOGIN_CODE_KEY + phone);
 
         return Result.ok(token);
     }

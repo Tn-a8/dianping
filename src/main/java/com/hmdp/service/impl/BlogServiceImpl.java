@@ -22,6 +22,8 @@ import com.hmdp.service.IUserService;
 import com.hmdp.utils.RedisConstants;
 import com.hmdp.utils.SystemConstants;
 import com.hmdp.utils.UserHolder;
+import org.redisson.api.RLock;
+import org.redisson.api.RedissonClient;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ZSetOperations;
 import org.springframework.stereotype.Service;
@@ -54,6 +56,10 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
     private IFollowService followService;
     @Resource
     private BlogCommentsMapper blogCommentsMapper;
+    @Resource
+    private RedissonClient redissonClient;
+    @Resource
+    private BlogLikeTxService blogLikeTxService;
 
     @Override
     public Result queryHotBlog(Integer current) {
@@ -99,31 +105,25 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
         blog.setIsLike(score != null);
     }
 
+    /**
+     * 切换笔记点赞状态：外层加用户+笔记维度 Redisson 锁防高频连点，内层走独立事务 Bean 保证 DB 与 Redis 一致性
+     */
     @Override
     public Result likeBlog(Long id) {
-        // 1.获取登录用户 
-        Long userId = UserHolder.getUser().getId();
-        // 2.判断用户是否已经点赞
-        String key = RedisConstants.BLOG_LIKED_KEY + id;
-        Double score = stringRedisTemplate.opsForZSet().score(key, userId.toString());
-        if (score == null) {
-            //3.如果未点赞，可以点赞
-            //3.1 数据库点赞数+1
-            boolean update = update().setSql("liked = liked + 1").eq("id", id).update();
-            if (update) {
-                //3.2 保存用户到Redis的Zset集合
-                stringRedisTemplate.opsForZSet().add(key, userId.toString(), System.currentTimeMillis());
-            }
-        } else {
-            //4.如果已点赞，取消点赞
-            //4.1 数据库点赞数-1
-            boolean update = update().setSql("liked = liked - 1").eq("id", id).update();
-            if (update) {
-                //4.2 把用户从Redis的Zset集合移除
-                stringRedisTemplate.opsForZSet().remove(key, userId.toString());
-            }
+        if (id == null) {
+            return Result.fail("探店笔记id不能为空");
         }
-        return Result.ok();
+        Long userId = UserHolder.getUser().getId();
+        RLock lock = redissonClient.getLock(RedisConstants.LOCK_BLOG_LIKE_KEY + id + ":" + userId);
+        boolean locked = lock.tryLock();
+        if (!locked) {
+            return Result.fail("操作过于频繁，请稍后重试");
+        }
+        try {
+            return blogLikeTxService.toggleLike(id, userId);
+        } finally {
+            lock.unlock();
+        }
     }
 
     @Override
@@ -167,9 +167,11 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
         }
         blog.setTitle(blog.getTitle().trim());
         blog.setContent(blog.getContent().trim());
-        // 1.获取登录用户
+        // 1.获取登录用户并服务端受控初始化点赞与评论计数
         UserDTO user = UserHolder.getUser();
         blog.setUserId(user.getId());
+        blog.setLiked(0);
+        blog.setComments(0);
         // 2.保存探店笔记
         boolean isSucess = save(blog);
         if (!isSucess) {
@@ -207,12 +209,21 @@ public class BlogServiceImpl extends ServiceImpl<BlogMapper, Blog> implements IB
                 && blog.getImages() == null && blog.getShopId() == null) {
             return Result.fail("无可更新的笔记内容");
         }
+        if (blog.getTitle() != null && StrUtil.isBlank(blog.getTitle())) {
+            return Result.fail("笔记标题不能为空");
+        }
+        if (blog.getContent() != null && StrUtil.isBlank(blog.getContent())) {
+            return Result.fail("笔记正文不能为空");
+        }
+        if (blog.getImages() != null && StrUtil.isBlank(blog.getImages())) {
+            return Result.fail("请至少上传一张照片");
+        }
         // 显式白名单构造更新对象，严禁覆盖 userId / liked / comments
         Blog updateEntity = new Blog();
         updateEntity.setId(existing.getId());
-        updateEntity.setTitle(blog.getTitle());
-        updateEntity.setContent(blog.getContent());
-        updateEntity.setImages(blog.getImages());
+        updateEntity.setTitle(blog.getTitle() == null ? null : blog.getTitle().trim());
+        updateEntity.setContent(blog.getContent() == null ? null : blog.getContent().trim());
+        updateEntity.setImages(blog.getImages() == null ? null : blog.getImages().trim());
         updateEntity.setShopId(blog.getShopId());
         int updated = baseMapper.updateById(updateEntity);
         if (updated <= 0) {
