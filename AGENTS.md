@@ -6,7 +6,7 @@
 
 ## 1. 项目是什么
 
-黑马点评（hmdp）后端：一个本地生活类 Demo，包含商户浏览、优惠券秒杀、探店笔记、点赞、关注、签到等功能，重点演示 Redis 在实际业务中的用法（缓存、分布式锁、Lua 原子脚本、Stream 消息队列、GEO、BitMap、ZSet 滚动分页）。
+黑马点评（hmdp）后端：一个本地生活类 Demo，包含商户浏览、优惠券秒杀、探店笔记、点赞、关注、签到等功能，重点演示 Redis 在实际业务中的用法（缓存、分布式锁、Lua 原子脚本、Stream 消息队列、BitMap、ZSet 滚动分页）。
 
 - 语言/框架：Java 8 语法目标，Spring Boot 2.3.12
 - 构建产物：`target/hm-dianping-0.0.1-SNAPSHOT.jar`
@@ -31,7 +31,7 @@ $env:JAVA_HOME = "D:\jdk-17\jdk-17.0.19+10"
 java -jar D:\develop\hm-dianping\target\hm-dianping-0.0.1-SNAPSHOT.jar
 ```
 
-测试：`src/test` 里只有两个手动执行的数据装载用例（`saveShop`、`loadShopData`），跑测试需要 Redis 可用；秒杀、缓存这些核心逻辑**没有自动化测试**，改完必须手动验证。
+测试：`src/test` 里含手动执行的数据装载用例（`saveShop`，跑测试需要 Redis 可用）及业务单元测试；秒杀、缓存等核心链路改完仍需结合联调验证。
 
 ## 3. 技术栈
 
@@ -96,7 +96,6 @@ src/main/resources
 - **点赞**：DB `liked` 计数 + `blog:liked:{id}` ZSet（score 为时间戳），前 5 名按 ZSet 顺序查用户。
 - **关注**：`tb_follow` 双向记录，发笔记时推送到粉丝 `feed:{userId}` ZSet，`/blog/of/follow` 按 score 滚动分页。
 - **签到**：`sign:{userId}:yyyyMM` BitMap，`setBit(day-1)`，`bitField` 取本月并统计连续天数。
-- **GEO**：`shop:geo:{typeId}`，目前只有测试类 `loadShopData` 写入，接口层未使用。
 
 ## 9. 已知问题（改代码前先看）
 

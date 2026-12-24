@@ -24,6 +24,5 @@ public class RedisConstants {
     public static final Long SECKILL_REQ_TTL = 172800L;
     public static final String BLOG_LIKED_KEY = "blog:liked:";
     public static final String FEED_KEY = "feed:";
-    public static final String SHOP_GEO_KEY = "shop:geo:";
     public static final String USER_SIGN_KEY = "sign:";
 }
