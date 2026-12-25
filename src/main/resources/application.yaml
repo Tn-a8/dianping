@@ -24,6 +24,19 @@ spring:
 hmdp:
   mq:
     type: stream
+  ai:
+    maxkb:
+      enabled: true
+      base-url: http://127.0.0.1:18080
+      application-id: <MAXKB_APPLICATION_ID>
+      api-key: ${MAXKB_API_KEY:}
+      auth-prefix: "Bearer "
+      open-path: /chat/api/v3/application/{applicationId}/open
+      chat-path: /chat/api/v3/application/{applicationId}/chat/{chatId}/chat_message
+      connect-timeout-ms: 5000
+      read-timeout-ms: 90000
+      rate-limit-per-minute: 10
+      session-ttl-minutes: 30
 mybatis-plus:
   type-aliases-package: com.hmdp.entity # 别名扫描包
 logging:

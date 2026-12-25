@@ -27,4 +27,9 @@ public class RedisConstants {
     public static final String FEED_KEY = "feed:";
     public static final String USER_SIGN_KEY = "sign:";
     public static final String ICR_KEY_PREFIX = "icr:";
+
+    public static final String AI_CHAT_SESSION_KEY = "ai:chat:session:";
+    public static final Long AI_CHAT_SESSION_TTL = 30L;
+    public static final String AI_RATE_LIMIT_KEY = "ai:rate:limit:";
+    public static final Long AI_RATE_LIMIT_TTL = 60L;
 }
