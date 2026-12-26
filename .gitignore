@@ -25,3 +25,8 @@ Thumbs.db
 
 # 运行产物
 *.tmp
+
+# 本地外置敏感配置（含密码、内网地址、API Key，不入库）
+config/application*.yaml
+config/application*.yml
+config/application*.properties

@@ -67,12 +67,12 @@ src/main/resources
 
 | 依赖 | 地址 | 备注 |
 |---|---|---|
-| MySQL | `127.0.0.1:3306/hmdp`，root/<MYSQL_PASSWORD> | `serverTimezone=UTC` |
-| Redis | `<REDIS_HOST>:6379`，密码 <REDIS_PASSWORD> | Redisson 连接串硬编码在 `RedissonConfig` |
+| MySQL | `127.0.0.1:3306/hmdp`（账密见本地外置配置或环境变量） | `serverTimezone=UTC`，环境变量 `MYSQL_URL` / `MYSQL_USERNAME` / `MYSQL_PASSWORD` |
+| Redis | `<REDIS_HOST>:6379`（地址与密码见本地外置配置或环境变量） | `RedissonConfig` 复用 `spring.redis.*`，环境变量 `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD` |
 | nginx | `D:\develop\nginx-1.18.0`，8080 | 静态资源 + `/api` 反代 |
 | 图片上传目录 | `D:\develop\nginx-1.18.0\html\hmdp\imgs\` | 硬编码在 `SystemConstants.IMAGE_UPLOAD_DIR` |
 
-注意：**Redis 不通应用直接启动失败**（`RedissonClient` Bean 在启动时建连）。密码是 Demo 明文，仓库为私有，不要改成公网可访问的配置。
+注意：**Redis 不通应用直接启动失败**（`RedissonClient` Bean 在启动时建连）。敏感配置统一通过环境变量或项目根目录 `config/application.yaml`（启用 `rocketmq` profile 时另配 `config/application-rocketmq.yaml`，模板见同目录 `.example`，真实文件已被 `.gitignore` 忽略）注入，**严禁将明文密码、内网 IP 或真实密钥提交入库**。
 
 ## 6. 接口约定
 

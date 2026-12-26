@@ -70,7 +70,7 @@ Invoke-WebRequest -Uri http://localhost:18080 -UseBasicParsing -TimeoutSec 10
 ### 3.2 验证 Ollama 与 MaxKB 模型配置
 
 1. 确认宿主机 Ollama 正常运行且环境变量 `OLLAMA_HOST=0.0.0.0` 已生效（如必要在容器内执行 `docker exec maxkb curl -s http://host.docker.internal:11434/api/tags` 确认可见 `qwen2.5:3b`）。
-2. 登录 `http://localhost:18080`（默认 `admin / <MAXKB_ADMIN_PASSWORD>`），在模型设置中确认：
+2. 登录 `http://localhost:18080`（使用本地 MaxKB 管理员账号登录），在模型设置中确认：
    - **大语言模型**：宿主机 Ollama（`http://host.docker.internal:11434`），当前已配置并实测通过的模型为 `qwen3:8b`（GPU 加速，热启动约 5~10 秒；本地 Ollama 也保留了 `qwen2.5:3b` 可按需在 MaxKB 后台切换）；
    - **向量模型（Embedding）**：MaxKB 内置中文向量模型 `maxkb-embedding`（`shibing624_text2vec-base-chinese`）。
 
@@ -115,8 +115,8 @@ hmdp:
   ai:
     maxkb:
       enabled: true
-      base-url: http://127.0.0.1:18080
-      application-id: <MAXKB_APPLICATION_ID>
+      base-url: ${MAXKB_BASE_URL:http://127.0.0.1:18080}
+      application-id: ${MAXKB_APPLICATION_ID:}
       api-key: ${MAXKB_API_KEY:}
       auth-prefix: "Bearer "
       open-path: /chat/api/v3/application/{applicationId}/open
@@ -128,7 +128,7 @@ hmdp:
 ```
 
 配套配置类 `config/MaxKbProperties.java`（`@ConfigurationProperties(prefix = "hmdp.ai.maxkb")`）：
-- `api-key` 默认通过环境变量 `${MAXKB_API_KEY:}` 注入，本地启动前在 PowerShell 设置 `$env:MAXKB_API_KEY = "application-xxx"`，避免把真实密钥硬编码提交进仓库；
+- `application-id` 与 `api-key` 均默认通过环境变量（`${MAXKB_APPLICATION_ID:}` / `${MAXKB_API_KEY:}`）或本机 `.gitignore` 忽略的 `config/application.yaml` 注入，本地启动前在 PowerShell 设置 `$env:MAXKB_API_KEY = "application-xxx"`，避免把真实密钥或应用 ID 硬编码提交进仓库；
 - `read-timeout-ms` 默认 `90000`（90 秒），兼容本地 `qwen3:8b` 首次冷启动加载模型与推理耗时（热启动约 5~10 秒）；
 - `enabled: false` 或 `api-key` 为空时，接口直接走降级提示。
 

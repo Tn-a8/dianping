@@ -1,0 +1,5 @@
+# 本地 RocketMQ profile 外置配置模板（仅激活 rocketmq profile 时生效）
+# 复制为 config/application-rocketmq.yaml 并填入真实 NameServer，或直接通过环境变量 ROCKETMQ_NAME_SERVER 注入
+# 真实文件已在 .gitignore 忽略，不会入库也不会打进 JAR
+rocketmq:
+  name-server: <ROCKETMQ_NAME_SERVER>

@@ -6,7 +6,7 @@ hmdp:
     type: rocketmq
 
 rocketmq:
-  name-server: <ROCKETMQ_NAME_SERVER>
+  name-server: ${ROCKETMQ_NAME_SERVER:127.0.0.1:9876}
   producer:
     group: hmdp-seckill-tx-producer
     send-message-timeout: 3000
